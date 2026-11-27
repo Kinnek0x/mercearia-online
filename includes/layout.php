@@ -19,7 +19,7 @@ function renderHead(string $title, string $base = '', string $description = ''):
     <meta name="viewport" content="width=device-width, initial-scale=1.0">
     <title><?php echo e($fullTitle); ?></title>
     <meta name="description" content="<?php echo e($description); ?>">
-    <meta name="theme-color" content="#1f5e3b">
+    <meta name="theme-color" content="#7a4a2c">
     <meta property="og:type" content="website">
     <meta property="og:title" content="<?php echo e($fullTitle); ?>">
     <meta property="og:description" content="<?php echo e($description); ?>">
@@ -27,7 +27,7 @@ function renderHead(string $title, string $base = '', string $description = ''):
     <link rel="icon" href="<?php echo $base; ?>images/favicon.svg" type="image/svg+xml">
     <link rel="preconnect" href="https://fonts.googleapis.com">
     <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
-    <link href="https://fonts.googleapis.com/css2?family=Fraunces:ital,opsz,wght@0,9..144,500..700;1,9..144,500&family=Inter:wght@400;500;600;700&display=swap" rel="stylesheet">
+    <link href="https://fonts.googleapis.com/css2?family=Lora:wght@400;500;600&family=Nunito+Sans:opsz,wght@6..12,400;6..12,600;6..12,700&display=swap" rel="stylesheet">
     <link rel="stylesheet" href="<?php echo $base; ?>css/style.css">
     <script>window.I18N = <?php echo jsTranslations(); ?>;</script>
 </head>

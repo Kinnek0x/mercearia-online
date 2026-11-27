@@ -31,18 +31,23 @@ renderDeliveryStrip();
 
     <main class="container" id="conteudo">
         <section class="hero">
-            <div>
+            <div class="hero-text">
                 <span class="hero-eyebrow"><?php echo e(t('hero.eyebrow')); ?></span>
                 <h1><?php echo t('hero.title'); ?></h1>
                 <p><?php echo e(t('hero.text', ['estimate' => $estimate])); ?></p>
                 <a href="#produtos" class="btn btn-accent btn-lg hero-cta"><?php echo e(t('hero.cta')); ?></a>
             </div>
-            <ul class="hero-perks">
-                <li><span aria-hidden="true">🚚</span> <?php echo e(t('hero.perk_free', ['amount' => formatPrice(FREE_DELIVERY_FROM)])); ?></li>
-                <li><span aria-hidden="true">🥬</span> <?php echo e(t('hero.perk_fresh')); ?></li>
-                <li><span aria-hidden="true">💶</span> <?php echo e(t('hero.perk_pay')); ?></li>
-            </ul>
+            <div class="hero-mosaic">
+                <figure><img src="images/products/pao.webp" alt="<?php echo e(t('hero.img_bread')); ?>" fetchpriority="high"></figure>
+                <figure><img src="images/products/queijo.webp" alt="<?php echo e(t('hero.img_cheese')); ?>"></figure>
+                <figure><img src="images/products/macas.webp" alt="<?php echo e(t('hero.img_apples')); ?>"></figure>
+            </div>
         </section>
+
+        <p class="hero-band"><?php echo t('hero.band', [
+            'estimate' => e($estimate),
+            'amount'   => e(formatPrice(FREE_DELIVERY_FROM)),
+        ]); ?></p>
 
         <div class="shop-layout" id="produtos">
             <section class="products-section" aria-labelledby="products-title">
