@@ -28,6 +28,7 @@ Feito em **PHP 8, MySQL/MariaDB e JavaScript**, sem frameworks, com foco em segu
 - Carrinho que **persiste entre visitas**, com barra de progresso para **portes grátis** e aviso de **encomenda mínima**
 - Checkout sem registo: contacto, morada com **código postal formatado automaticamente**, observações e aceitação dos termos
 - Página de confirmação com **estado da encomenda** e comprovativo para imprimir
+- **Emails da encomenda**: confirmação ao cliente com o resumo e um aviso a cada mudança de estado (confirmada, em entrega, entregue, cancelada), no idioma em que comprou
 - Layout responsivo: carrinho lateral no computador, gaveta no telemóvel
 - Esvaziar ou remover do carrinho com **"Desfazer"** (sem janelas de confirmação)
 - **Bilingue PT / EN**: seletor de idioma, escolha guardada num cookie e deteção automática pelo idioma do browser; nomes de produtos, categorias, preços e mensagens do servidor traduzidos
@@ -35,6 +36,7 @@ Feito em **PHP 8, MySQL/MariaDB e JavaScript**, sem frameworks, com foco em segu
 
 ### Administração
 - Painel com encomendas pendentes, faturação e produtos sem stock
+- **Email de aviso a cada nova encomenda**, com os contactos do cliente (responder ao email escreve ao cliente)
 - **Gestão de encomendas**: filtros por estado e fluxo _pendente → confirmada → em entrega → entregue_; **cancelar devolve o stock automaticamente**
 - Gestão de produtos: nome em inglês, categoria, preço, unidade, stock e imagem (upload convertido automaticamente para WebP)
 - Alteração da palavra-passe e registo de atividade (log)
@@ -76,6 +78,8 @@ Os preços, portes e totais são **sempre recalculados no servidor**: o cliente 
 ├── includes/
 │   ├── functions.php      Lógica de negócio e segurança
 │   ├── layout.php         Cabeçalho e rodapé partilhados
+│   ├── mailer.php         Envio de emails (SMTP próprio, mail() ou ficheiro), sem bibliotecas
+│   ├── emails.php         Emails das encomendas (cliente e loja)
 │   ├── i18n.php           Sistema de idiomas (t(), deteção do idioma)
 │   ├── lang/              Traduções pt.php e en.php
 │   └── legal/             Termos e privacidade em PT e EN
@@ -87,7 +91,7 @@ Os preços, portes e totais são **sempre recalculados no servidor**: o cliente 
 ├── docs/screenshots/      Capturas de ecrã do README
 ├── bin/criar_admin.php    Criar o administrador ou recuperar a password (só no terminal)
 ├── database.sql           Esquema completo + produtos de exemplo (não apaga dados existentes)
-├── migracao_v*.sql        Migrações para bases de dados antigas (v2 → v5)
+├── migracao_v*.sql        Migrações para bases de dados antigas (v2 → v6)
 └── router.php             Router para o servidor de desenvolvimento do PHP
 ```
 
@@ -140,6 +144,27 @@ Com **Apache / XAMPP**, basta copiar a pasta para `htdocs`: o `.htaccess` já tr
 
 Tudo o que muda de cliente para cliente está em [`config/store.php`](config/store.php): nome, contactos, NIF, horário, zona de entrega, portes, portes grátis, encomenda mínima, limites anti-abuso, categorias e unidades. Os textos com versão `_EN` são os usados em inglês.
 
+### Emails
+
+Por omissão os emails **não são enviados**: ficam guardados em `logs/mail/` como ficheiros `.eml`, que abrem em qualquer programa de email (Thunderbird, Outlook, Mail). Assim dá para ver os emails em desenvolvimento sem configurar nada.
+
+Para enviar a sério, em `config/config.local.php`:
+
+```php
+'mail_driver'   => 'smtp',
+'mail_from'     => 'encomendas@a-sua-loja.pt',
+'mail_admin_to' => 'encomendas@a-sua-loja.pt',   // recebe o aviso de nova encomenda
+'smtp_host'     => 'smtp.gmail.com',               // ou o SMTP do alojamento, Brevo, Mailtrap...
+'smtp_port'     => 587,
+'smtp_secure'   => 'tls',
+'smtp_user'     => 'conta@gmail.com',
+'smtp_pass'     => 'password-de-aplicação',
+```
+
+Os emails saem depois da resposta ao browser (com PHP-FPM o cliente não fica à espera) e uma falha no envio nunca cancela a encomenda: fica só registada no log do PHP. Os textos estão nas chaves `mail.*` dos ficheiros de idioma.
+
+Numa base de dados anterior a esta versão, corra `migracao_v6.sql` (guarda o idioma de cada encomenda).
+
 ### Idiomas
 
 - Textos da interface: [`includes/lang/pt.php`](includes/lang/pt.php) e [`includes/lang/en.php`](includes/lang/en.php). Uma chave em falta no inglês usa o português.
@@ -151,7 +176,7 @@ Tudo o que muda de cliente para cliente está em [`config/store.php`](config/sto
 
 ## Próximos passos
 
-- [ ] Email de confirmação ao cliente e de aviso à loja
+- [x] Email de confirmação ao cliente e de aviso à loja
 - [ ] Pagamento online (MB WAY / Multibanco / cartão)
 - [ ] Testes automatizados
 

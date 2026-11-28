@@ -42,6 +42,7 @@ CREATE TABLE orders (
     postal_code VARCHAR(10) NOT NULL DEFAULT '',
     city VARCHAR(100) NOT NULL DEFAULT '',
     notes VARCHAR(500) NULL,
+    lang CHAR(2) NOT NULL DEFAULT 'pt',     -- idioma do cliente (para os emails)
     subtotal DECIMAL(10,2) NOT NULL DEFAULT 0,
     delivery_fee DECIMAL(10,2) NOT NULL DEFAULT 0,
     total DECIMAL(10,2) NOT NULL,

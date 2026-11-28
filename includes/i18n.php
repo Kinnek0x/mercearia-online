@@ -10,7 +10,28 @@
 define('SUPPORTED_LANGS', ['pt' => 'Português', 'en' => 'English']);
 define('DEFAULT_LANG', 'pt');
 
+// Idioma forçado temporariamente (ex.: escrever o email no idioma do cliente,
+// mesmo quando é o painel de administração, só em PT, que o envia)
+function langOverride(?string $set = null, bool $clear = false): ?string {
+    static $override = null;
+    if ($clear) $override = null;
+    elseif ($set !== null && isset(SUPPORTED_LANGS[$set])) $override = $set;
+    return $override;
+}
+
+function withLang(string $lang, callable $fn) {
+    $previous = langOverride();
+    langOverride(isset(SUPPORTED_LANGS[$lang]) ? $lang : DEFAULT_LANG);
+    try {
+        return $fn();
+    } finally {
+        $previous === null ? langOverride(null, true) : langOverride($previous);
+    }
+}
+
 function currentLang(): string {
+    if (($override = langOverride()) !== null) return $override;
+
     static $lang = null;
     if ($lang !== null) return $lang;
 

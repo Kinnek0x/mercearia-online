@@ -604,13 +604,14 @@ function createOrder($customer, $cartResult) {
         $db->beginTransaction();
 
         $stmt = $db->prepare(
-            "INSERT INTO orders (customer_name, email, phone, birth_date, address, postal_code, city, notes,
+            "INSERT INTO orders (customer_name, email, phone, birth_date, address, postal_code, city, notes, lang,
                                  subtotal, delivery_fee, total, status, ip_hash)
-             VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, 'pendente', ?)"
+             VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, 'pendente', ?)"
         );
         $stmt->execute([
             $customer['name'], $customer['email'], $customer['phone'], $customer['birth_date'],
             $customer['address'], $customer['postal_code'], $customer['city'], $customer['notes'] ?: null,
+            currentLang(),
             $cartResult['subtotal'], $cartResult['delivery_fee'], $cartResult['total'], clientIpHash(),
         ]);
         $orderId = (int)$db->lastInsertId();
@@ -645,7 +646,9 @@ function createOrder($customer, $cartResult) {
 
 // Mudar o estado de uma encomenda. Cancelar devolve os produtos ao stock.
 // Devolve true ou uma mensagem de erro.
-function updateOrderStatus(int $orderId, string $status) {
+// $changed fica true só quando o estado mudou mesmo (para enviar o email ao cliente).
+function updateOrderStatus(int $orderId, string $status, ?bool &$changed = null) {
+    $changed = false;
     if (!array_key_exists($status, ORDER_STATUSES)) {
         return 'Estado inválido';
     }
@@ -682,6 +685,7 @@ function updateOrderStatus(int $orderId, string $status) {
 
         $db->prepare("UPDATE orders SET status = ? WHERE id = ?")->execute([$status, $orderId]);
         $db->commit();
+        $changed = true;
         return true;
 
     } catch (Exception $e) {

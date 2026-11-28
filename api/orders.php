@@ -6,6 +6,7 @@
 //   PATCH -> mudar estado (admin)
 
 require_once '../includes/functions.php';
+require_once '../includes/emails.php';
 start_session_safe();
 
 $method = $_SERVER['REQUEST_METHOD'];
@@ -49,12 +50,15 @@ function handleUpdateStatus() {
     $id = (int)($input['id'] ?? 0);
     $status = (string)($input['status'] ?? '');
 
-    $result = updateOrderStatus($id, $status);
+    $result = updateOrderStatus($id, $status, $changed);
     if ($result !== true) {
         jsonResponse(['success' => false, 'message' => $result], 400);
     }
 
     logAdminActivity('Order Status', "#$id -> $status");
+    if ($changed) {
+        sendAfterResponse(fn() => notifyStatusChange($id));
+    }
     jsonResponse(['success' => true, 'message' => 'Encomenda #' . $id . ': ' . ORDER_STATUSES[$status]]);
 }
 
@@ -137,10 +141,30 @@ function handleCreateOrder() {
     $_SESSION['my_orders'][] = $orderId;
     unset($_SESSION['checkout_started']);
 
+    sendAfterResponse(fn() => notifyNewOrder($orderId));
+
     jsonResponse([
         'success'  => true,
         'message'  => t('api.order_created'),
         'order_id' => $orderId,
         'total'    => $cart['total']
     ]);
+}
+
+
+// Enviar os emails depois de responder ao browser: o cliente não fica à espera
+// do servidor de email (com PHP-FPM a resposta sai logo; com o "php -S" sai no fim).
+// Um erro no envio nunca afeta a encomenda, que já está gravada.
+function sendAfterResponse(callable $send): void {
+    register_shutdown_function(function () use ($send) {
+        if (function_exists('fastcgi_finish_request')) {
+            session_write_close();
+            fastcgi_finish_request();
+        }
+        try {
+            $send();
+        } catch (Throwable $e) {
+            error_log('Erro nos emails da encomenda: ' . $e->getMessage());
+        }
+    });
 }
