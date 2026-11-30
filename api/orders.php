@@ -108,6 +108,12 @@ function handleCreateOrder() {
     if (mb_strlen($customer['notes']) > 500) $errors[] = t('val.notes');
     if (empty($input['accept_terms'])) $errors[] = t('val.terms');
 
+    // Pagar na entrega (como sempre) ou online, no ecrã de pagamento a seguir
+    $payment = $input['payment'] ?? 'entrega';
+    if (!in_array($payment, ['entrega', 'online'], true)) {
+        $errors[] = t('api.bad_payment');
+    }
+
     if ($errors) {
         jsonResponse(['success' => false, 'message' => implode(' · ', $errors)], 400);
     }
@@ -131,7 +137,7 @@ function handleCreateOrder() {
         jsonResponse(['success' => false, 'message' => t('api.no_items')], 400);
     }
 
-    $orderId = createOrder($customer, $cart);
+    $orderId = createOrder($customer, $cart, $payment);
 
     if (!$orderId) {
         jsonResponse(['success' => false, 'message' => t('api.stock_changed')], 409);
@@ -141,30 +147,17 @@ function handleCreateOrder() {
     $_SESSION['my_orders'][] = $orderId;
     unset($_SESSION['checkout_started']);
 
-    sendAfterResponse(fn() => notifyNewOrder($orderId));
+    // Online: os emails só saem depois de paga (api/payment.php)
+    if ($payment === 'entrega') {
+        sendAfterResponse(fn() => notifyNewOrder($orderId));
+    }
 
     jsonResponse([
         'success'  => true,
         'message'  => t('api.order_created'),
         'order_id' => $orderId,
-        'total'    => $cart['total']
+        'total'    => $cart['total'],
+        'redirect' => ($payment === 'online' ? 'pagamento.php' : 'success.php') . '?order_id=' . $orderId,
     ]);
 }
 
-
-// Enviar os emails depois de responder ao browser: o cliente não fica à espera
-// do servidor de email (com PHP-FPM a resposta sai logo; com o "php -S" sai no fim).
-// Um erro no envio nunca afeta a encomenda, que já está gravada.
-function sendAfterResponse(callable $send): void {
-    register_shutdown_function(function () use ($send) {
-        if (function_exists('fastcgi_finish_request')) {
-            session_write_close();
-            fastcgi_finish_request();
-        }
-        try {
-            $send();
-        } catch (Throwable $e) {
-            error_log('Erro nos emails da encomenda: ' . $e->getMessage());
-        }
-    });
-}
