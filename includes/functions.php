@@ -598,21 +598,25 @@ function orderLimitError(string $email): ?string {
 
 
 // Criar encomenda (transação real: se algo falhar, nada é gravado)
-function createOrder($customer, $cartResult) {
+// $payment: 'entrega' (paga ao estafeta) ou 'online' (fica por pagar até ao ecrã de pagamento)
+function createOrder($customer, $cartResult, string $payment = 'entrega') {
     try {
         $db = Database::getConnection();
         $db->beginTransaction();
 
         $stmt = $db->prepare(
             "INSERT INTO orders (customer_name, email, phone, birth_date, address, postal_code, city, notes, lang,
-                                 subtotal, delivery_fee, total, status, ip_hash)
-             VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, 'pendente', ?)"
+                                 subtotal, delivery_fee, total, payment_method, payment_status, status, ip_hash)
+             VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, 'pendente', ?)"
         );
         $stmt->execute([
             $customer['name'], $customer['email'], $customer['phone'], $customer['birth_date'],
             $customer['address'], $customer['postal_code'], $customer['city'], $customer['notes'] ?: null,
             currentLang(),
-            $cartResult['subtotal'], $cartResult['delivery_fee'], $cartResult['total'], clientIpHash(),
+            $cartResult['subtotal'], $cartResult['delivery_fee'], $cartResult['total'],
+            $payment === 'online' ? null : 'entrega',
+            $payment === 'online' ? 'pendente' : 'na_entrega',
+            clientIpHash(),
         ]);
         $orderId = (int)$db->lastInsertId();
 
