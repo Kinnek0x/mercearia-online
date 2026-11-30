@@ -16,7 +16,10 @@
 
             <h2>3. Preços e pagamento</h2>
             <p>Os preços incluem IVA à taxa legal em vigor. Produtos vendidos ao peso (kg) podem ter pequenas variações
-               de peso; o valor final é ajustado na entrega. O pagamento é feito no momento da entrega.</p>
+               de peso; o valor final é ajustado na entrega. Pode pagar no momento da entrega (dinheiro ou MB WAY) ou online,
+               no fim da encomenda (MB WAY, referência Multibanco ou cartão). As encomendas pagas online só são preparadas
+               depois de o pagamento ser confirmado; se o peso real for diferente, a diferença acerta-se na entrega.
+               Nesta loja de demonstração, o pagamento online é simulado e nenhum valor é cobrado.</p>
 
             <h2>4. Entregas</h2>
             <p>Entregamos na <?php echo e(STORE_DELIVERY_AREA); ?> num prazo estimado de <?php echo e(DELIVERY_ESTIMATE); ?>.

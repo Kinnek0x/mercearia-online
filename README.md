@@ -27,7 +27,8 @@ Feito em **PHP 8, MySQL/MariaDB e JavaScript**, sem frameworks, com foco em segu
 - Preço por unidade de venda (kg, litro, dúzia, unidade…) e avisos de **últimas unidades** / **esgotado**
 - Carrinho que **persiste entre visitas**, com barra de progresso para **portes grátis** e aviso de **encomenda mínima**
 - Checkout sem registo: contacto, morada com **código postal formatado automaticamente**, observações e aceitação dos termos
-- Página de confirmação com **estado da encomenda** e comprovativo para imprimir
+- **Pagamento na entrega ou online**: MB WAY, referência Multibanco ou cartão, num ecrã de pagamento **simulado** (modo de demonstração, nada é cobrado). Os dados do cartão são verificados só no browser e nunca chegam ao servidor
+- Página de confirmação com **estado da encomenda**, **estado do pagamento** e comprovativo para imprimir
 - **Emails da encomenda**: confirmação ao cliente com o resumo e um aviso a cada mudança de estado (confirmada, em entrega, entregue, cancelada), no idioma em que comprou
 - Layout responsivo: carrinho lateral no computador, gaveta no telemóvel
 - Esvaziar ou remover do carrinho com **"Desfazer"** (sem janelas de confirmação)
@@ -37,6 +38,7 @@ Feito em **PHP 8, MySQL/MariaDB e JavaScript**, sem frameworks, com foco em segu
 ### Administração
 - Painel com encomendas pendentes, faturação e produtos sem stock
 - **Email de aviso a cada nova encomenda**, com os contactos do cliente (responder ao email escreve ao cliente)
+- **Estado do pagamento** de cada encomenda (paga na entrega, por pagar, pago com MB WAY / Multibanco / cartão, recusado)
 - **Gestão de encomendas**: filtros por estado e fluxo _pendente → confirmada → em entrega → entregue_; **cancelar devolve o stock automaticamente**
 - Gestão de produtos: nome em inglês, categoria, preço, unidade, stock e imagem (upload convertido automaticamente para WebP)
 - Alteração da palavra-passe e registo de atividade (log)
@@ -51,6 +53,7 @@ Feito em **PHP 8, MySQL/MariaDB e JavaScript**, sem frameworks, com foco em segu
 | Sem password por omissão | O admin é criado na instalação com `bin/criar_admin.php`, que exige uma password forte; o SQL público não traz nenhuma conta |
 | Sessões | `HttpOnly`, ID regenerado no login, expiração após 30 min de inatividade |
 | Encomendas falsas | Limite por IP/hora e por email, honeypot anti-bot, tempo mínimo de preenchimento, limites de quantidade e valor |
+| Pagamentos | Só quem fez a encomenda a pode pagar; bloqueio da linha (`FOR UPDATE`) impede pagar duas vezes; encomendas canceladas não podem ser pagas |
 | Stock | Transações com desconto atómico (`quantity >= ?`) — sem stock negativo em compras simultâneas |
 | Uploads | Tipo validado pelo conteúdo real, nome aleatório, execução de PHP bloqueada na pasta |
 | Privacidade | O comprovativo só é visível na sessão de quem encomendou; o IP é guardado apenas como hash |
@@ -72,14 +75,15 @@ Os preços, portes e totais são **sempre recalculados no servidor**: o cliente 
 
 ```
 ├── index.php              Loja
-├── pages/                 Checkout, confirmação, páginas legais, 404
+├── pages/                 Checkout, pagamento, confirmação, páginas legais, 404
 ├── admin/                 Login, dashboard, logout
-├── api/                   Endpoints JSON (produtos, carrinho, encomendas, conta, upload)
+├── api/                   Endpoints JSON (produtos, carrinho, encomendas, pagamento, conta, upload)
 ├── includes/
 │   ├── functions.php      Lógica de negócio e segurança
 │   ├── layout.php         Cabeçalho e rodapé partilhados
 │   ├── mailer.php         Envio de emails (SMTP próprio, mail() ou ficheiro), sem bibliotecas
 │   ├── emails.php         Emails das encomendas (cliente e loja)
+│   ├── payments.php       Pagamento online (estados, referência Multibanco, driver simulado)
 │   ├── i18n.php           Sistema de idiomas (t(), deteção do idioma)
 │   ├── lang/              Traduções pt.php e en.php
 │   └── legal/             Termos e privacidade em PT e EN
@@ -91,7 +95,7 @@ Os preços, portes e totais são **sempre recalculados no servidor**: o cliente 
 ├── docs/screenshots/      Capturas de ecrã do README
 ├── bin/criar_admin.php    Criar o administrador ou recuperar a password (só no terminal)
 ├── database.sql           Esquema completo + produtos de exemplo (não apaga dados existentes)
-├── migracao_v*.sql        Migrações para bases de dados antigas (v2 → v6)
+├── migracao_v*.sql        Migrações para bases de dados antigas (v2 → v7)
 └── router.php             Router para o servidor de desenvolvimento do PHP
 ```
 
@@ -165,6 +169,23 @@ Os emails saem depois da resposta ao browser (com PHP-FPM o cliente não fica à
 
 Numa base de dados anterior a esta versão, corra `migracao_v6.sql` (guarda o idioma de cada encomenda).
 
+### Pagamento online
+
+No checkout o cliente escolhe **pagar na entrega** ou **pagar online**. Online, a encomenda fica _por pagar_ e o cliente segue para `pages/pagamento.php`:
+
+- **MB WAY**: o pedido é "aprovado na app" ao fim de 3 segundos
+- **Multibanco**: mostra entidade, referência e montante (fictícios) e um botão para simular o pagamento
+- **Cartão**: use o cartão de teste `4242 4242 4242 4242`, qualquer validade futura e qualquer CVC. O número é verificado só no browser (algoritmo de Luhn) e nunca é enviado
+- **Simular pagamento recusado**: para ver o que acontece quando um pagamento falha (pode tentar outra vez)
+
+Os emails de uma encomenda online só saem depois de ela estar paga. O modo escolhe-se em `config/config.local.php`:
+
+```php
+'payment_driver' => 'simulado',   // modo de demonstração (por omissão)
+```
+
+A lógica está em `includes/payments.php`, preparada para receber um fornecedor real (Stripe, Eupago, ifthenpay…) sem mexer nas encomendas. Numa base de dados anterior a esta versão, corra `migracao_v7.sql` (método e estado do pagamento).
+
 ### Idiomas
 
 - Textos da interface: [`includes/lang/pt.php`](includes/lang/pt.php) e [`includes/lang/en.php`](includes/lang/en.php). Uma chave em falta no inglês usa o português.
@@ -177,7 +198,8 @@ Numa base de dados anterior a esta versão, corra `migracao_v6.sql` (guarda o id
 ## Próximos passos
 
 - [x] Email de confirmação ao cliente e de aviso à loja
-- [ ] Pagamento online (MB WAY / Multibanco / cartão)
+- [x] Pagamento online (MB WAY / Multibanco / cartão), em modo simulado
+- [ ] Ligar o pagamento online a um fornecedor real (Stripe, Eupago ou ifthenpay)
 - [ ] Testes automatizados
 
 ## Autor

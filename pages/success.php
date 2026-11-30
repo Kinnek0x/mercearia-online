@@ -1,5 +1,6 @@
 <?php
 require_once '../includes/layout.php';
+require_once '../includes/payments.php';
 start_session_safe();
 
 $orderId = isset($_GET['order_id']) ? (int)$_GET['order_id'] : 0;
@@ -15,6 +16,10 @@ if ($orderId && (in_array($orderId, $myOrders, true) || isAdminAuthenticated()))
 $stepKeys = ['pendente', 'confirmada', 'enviada', 'entregue'];
 $currentStep = $order ? array_search($order['status'], $stepKeys, true) : false;
 $estimate = storeText('DELIVERY_ESTIMATE');
+// Online e ainda por pagar (só quem a fez pode pagar)
+$unpaid = $order && $order['status'] !== 'cancelada'
+    && in_array($order['payment_status'] ?? '', ['pendente', 'falhado'], true);
+$canPay = $unpaid && in_array($orderId, $myOrders, true);
 
 renderHead($order ? t('success.title', ['id' => (int)$order['id']]) : t('success.order'), '../');
 renderTopbar('../');
@@ -27,6 +32,13 @@ renderTopbar('../');
                         <div class="success-icon is-muted" aria-hidden="true">✕</div>
                         <h1><?php echo e(t('success.cancelled_title')); ?></h1>
                         <p><?php echo t('success.cancelled_text', ['id' => $id]); ?></p>
+                    <?php elseif ($unpaid): ?>
+                        <div class="success-icon is-muted" aria-hidden="true">€</div>
+                        <h1><?php echo e(t('success.unpaid_title')); ?></h1>
+                        <p><?php echo t('success.unpaid_text', ['id' => $id]); ?></p>
+                        <?php if ($canPay): ?>
+                            <p style="margin-top:18px"><a class="btn btn-accent btn-lg" href="pagamento.php?order_id=<?php echo $id; ?>"><?php echo e(t('success.pay_now')); ?></a></p>
+                        <?php endif; ?>
                     <?php else: ?>
                         <div class="success-icon" aria-hidden="true">✓</div>
                         <h1><?php echo e(t('success.thanks', ['name' => strtok($order['customer_name'], ' ')])); ?></h1>
@@ -44,6 +56,10 @@ renderTopbar('../');
                         <div class="detail-row">
                             <span class="detail-label"><?php echo e(t('success.status')); ?></span>
                             <span><span class="status status-<?php echo e($order['status']); ?>"><?php echo e(statusLabel($order['status'])); ?></span></span>
+                        </div>
+                        <div class="detail-row">
+                            <span class="detail-label"><?php echo e(t('success.payment')); ?></span>
+                            <span><span class="pay-status pay-<?php echo e($order['payment_status'] ?? 'na_entrega'); ?>"><?php echo e(paymentLabel($order)); ?></span></span>
                         </div>
                         <div class="detail-row">
                             <span class="detail-label"><?php echo e(t('success.customer')); ?></span>
@@ -72,7 +88,7 @@ renderTopbar('../');
                                 <div><span><?php echo e(t('common.delivery')); ?></span><span><?php echo (float)$order['delivery_fee'] == 0 ? e(t('common.free')) : formatPrice($order['delivery_fee']); ?></span></div>
                             </div>
                             <div class="summary-total">
-                                <span><?php echo e(t('common.total')); ?> <small class="muted"><?php echo e(t('success.pay_on_delivery')); ?></small></span>
+                                <span><?php echo e(t('common.total')); ?> <small class="muted">· <?php echo e(paymentLabel($order)); ?></small></span>
                                 <strong><?php echo formatPrice($order['total']); ?></strong>
                             </div>
                         </div>

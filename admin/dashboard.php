@@ -1,5 +1,6 @@
 <?php
 require_once '../includes/functions.php';
+require_once '../includes/payments.php';
 start_session_safe();
 
 $wasLoggedIn = !empty($_SESSION['admin_logged_in']);
@@ -206,7 +207,8 @@ $username = $_SESSION['admin_user']['username'] ?? 'admin';
                 </div>
 
                 <div id="orders-list">
-                    <?php foreach ($orders as $order): $oid = (int)$order['id']; $st = $order['status']; ?>
+                    <?php foreach ($orders as $order): $oid = (int)$order['id']; $st = $order['status'];
+                        $pay = withLang('pt', fn() => paymentLabel($order)); $payStatus = $order['payment_status'] ?? 'na_entrega'; ?>
                         <details class="order-card" id="order-<?php echo $oid; ?>" data-status="<?php echo e($st); ?>">
                             <summary>
                                 <strong>#<?php echo $oid; ?></strong>
@@ -215,11 +217,15 @@ $username = $_SESSION['admin_user']['username'] ?? 'admin';
                                     <small class="muted"><?php echo date('d/m/Y H:i', strtotime($order['order_date'])); ?></small>
                                 </span>
                                 <span class="muted hide-sm"><?php echo e($order['city'] ?: '—'); ?></span>
-                                <strong class="hide-sm"><?php echo formatPrice($order['total']); ?></strong>
+                                <span class="hide-sm"><strong><?php echo formatPrice($order['total']); ?></strong><br>
+                                    <span class="pay-status pay-<?php echo e($payStatus); ?>"><?php echo e($pay); ?></span></span>
                                 <span class="status status-<?php echo e($st); ?>" data-status-badge><?php echo e(ORDER_STATUSES[$st] ?? $st); ?></span>
                             </summary>
                             <div class="order-body">
                                 <dl>
+                                    <dt>Pagamento</dt><dd><?php echo e($pay); ?><?php
+                                        if ($payStatus === 'pago' && $order['paid_at']) echo ' · ' . date('d/m/Y H:i', strtotime($order['paid_at']));
+                                        if ($order['payment_ref']) echo ' · ref. ' . e($order['payment_ref']); ?></dd>
                                     <dt>Email</dt><dd><a href="mailto:<?php echo e($order['email']); ?>"><?php echo e($order['email'] ?: '—'); ?></a></dd>
                                     <dt>Telefone</dt><dd><a href="tel:<?php echo e($order['phone']); ?>"><?php echo e($order['phone'] ? formatPhone($order['phone']) : '—'); ?></a></dd>
                                     <dt>Nascimento</dt><dd><?php echo date('d/m/Y', strtotime($order['birth_date'])); ?></dd>

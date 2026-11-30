@@ -15,7 +15,10 @@
 
             <h2>3. Prices and payment</h2>
             <p>Prices include VAT at the current legal rate. Products sold by weight (kg) may vary slightly in weight;
-               the final amount is adjusted on delivery. Payment is made on delivery.</p>
+               the final amount is adjusted on delivery. You can pay on delivery (cash or MB WAY) or online at the end of
+               your order (MB WAY, Multibanco reference or card). Orders paid online are only prepared once the payment is
+               confirmed; if the actual weight differs, the difference is settled on delivery.
+               In this demo shop, online payment is simulated and no money is charged.</p>
 
             <h2>4. Delivery</h2>
             <p>We deliver across <?php echo e(STORE_DELIVERY_AREA_EN); ?> within an estimated <?php echo e(DELIVERY_ESTIMATE_EN); ?>.

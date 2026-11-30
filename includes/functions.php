@@ -586,7 +586,9 @@ function orderLimitError(string $email): ?string {
     }
 
     $pending = Database::query(
-        "SELECT COUNT(*) AS n FROM orders WHERE email = ? AND status = 'pendente'",
+        // Encomendas online por pagar não contam: o cliente pode ter desistido do pagamento
+        "SELECT COUNT(*) AS n FROM orders WHERE email = ? AND status = 'pendente'
+           AND payment_status NOT IN ('pendente', 'falhado')",
         [$email]
     );
     if ($pending && (int)$pending[0]['n'] >= ORDER_MAX_PENDING_PER_EMAIL) {
@@ -598,21 +600,25 @@ function orderLimitError(string $email): ?string {
 
 
 // Criar encomenda (transação real: se algo falhar, nada é gravado)
-function createOrder($customer, $cartResult) {
+// $payment: 'entrega' (paga ao estafeta) ou 'online' (fica por pagar até ao ecrã de pagamento)
+function createOrder($customer, $cartResult, string $payment = 'entrega') {
     try {
         $db = Database::getConnection();
         $db->beginTransaction();
 
         $stmt = $db->prepare(
             "INSERT INTO orders (customer_name, email, phone, birth_date, address, postal_code, city, notes, lang,
-                                 subtotal, delivery_fee, total, status, ip_hash)
-             VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, 'pendente', ?)"
+                                 subtotal, delivery_fee, total, payment_method, payment_status, status, ip_hash)
+             VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, 'pendente', ?)"
         );
         $stmt->execute([
             $customer['name'], $customer['email'], $customer['phone'], $customer['birth_date'],
             $customer['address'], $customer['postal_code'], $customer['city'], $customer['notes'] ?: null,
             currentLang(),
-            $cartResult['subtotal'], $cartResult['delivery_fee'], $cartResult['total'], clientIpHash(),
+            $cartResult['subtotal'], $cartResult['delivery_fee'], $cartResult['total'],
+            $payment === 'online' ? null : 'entrega',
+            $payment === 'online' ? 'pendente' : 'na_entrega',
+            clientIpHash(),
         ]);
         $orderId = (int)$db->lastInsertId();
 
@@ -636,6 +642,11 @@ function createOrder($customer, $cartResult) {
         $db->commit();
         return $orderId;
 
+    } catch (PDOException $e) {
+        // Erro da base de dados (ex.: falta correr uma migração): não é um problema de stock
+        Database::rollback();
+        error_log("Erro de base de dados ao criar encomenda (falta alguma migracao_v*.sql?): " . $e->getMessage());
+        throw $e;
     } catch (Exception $e) {
         Database::rollback();
         error_log("Erro ao criar encomenda: " . $e->getMessage());
@@ -657,9 +668,10 @@ function updateOrderStatus(int $orderId, string $status, ?bool &$changed = null)
         $db = Database::getConnection();
         $db->beginTransaction();
 
-        $stmt = $db->prepare("SELECT status FROM orders WHERE id = ? FOR UPDATE");
+        $stmt = $db->prepare("SELECT status, payment_status FROM orders WHERE id = ? FOR UPDATE");
         $stmt->execute([$orderId]);
-        $current = $stmt->fetchColumn();
+        $row = $stmt->fetch(PDO::FETCH_ASSOC);
+        $current = $row ? $row['status'] : false;
 
         if ($current === false) {
             $db->rollBack();
@@ -672,6 +684,12 @@ function updateOrderStatus(int $orderId, string $status, ?bool &$changed = null)
         if ($current === $status) {
             $db->rollBack();
             return true;
+        }
+        // Online e ainda por pagar: não se prepara nem se entrega (só se pode cancelar)
+        if ($status !== 'cancelada' && $status !== 'pendente'
+            && in_array($row['payment_status'], ['pendente', 'falhado'], true)) {
+            $db->rollBack();
+            return 'Encomenda online ainda por pagar: só pode ser cancelada.';
         }
 
         if ($status === 'cancelada') {

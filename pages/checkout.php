@@ -84,6 +84,20 @@ renderTopbar('../');
                             <input type="text" id="website" name="website" tabindex="-1" autocomplete="off">
                         </div>
 
+                        <fieldset class="pay-options">
+                            <legend class="form-section-title"><?php echo e(t('checkout.payment')); ?></legend>
+                            <label class="pay-option">
+                                <input type="radio" name="payment" value="entrega" checked>
+                                <span><strong><?php echo e(t('checkout.pay_delivery')); ?></strong>
+                                    <small><?php echo e(t('checkout.pay_delivery_hint')); ?></small></span>
+                            </label>
+                            <label class="pay-option">
+                                <input type="radio" name="payment" value="online">
+                                <span><strong><?php echo e(t('checkout.pay_online')); ?></strong>
+                                    <small><?php echo e(t('checkout.pay_online_hint')); ?></small></span>
+                            </label>
+                        </fieldset>
+
                         <label class="checkbox">
                             <input type="checkbox" id="accept_terms" required>
                             <span><?php echo t('checkout.terms'); ?> *</span>
@@ -92,6 +106,7 @@ renderTopbar('../');
                         <button type="submit" class="btn btn-accent btn-lg btn-full" id="submit-order-btn">
                             <?php echo e(t('checkout.confirm')); ?>
                         </button>
+                        <template id="btn-labels" data-entrega="<?php echo e(t('checkout.confirm')); ?>" data-online="<?php echo e(t('checkout.confirm_online')); ?>"></template>
                     </form>
                 </section>
 
@@ -154,9 +169,20 @@ renderTopbar('../');
                 e.target.value = digits.length > 4 ? digits.slice(0, 4) + '-' + digits.slice(4) : digits;
             });
 
+            // O texto do botão acompanha a forma de pagamento escolhida
+            document.querySelectorAll('input[name="payment"]').forEach(radio => {
+                radio.addEventListener('change', () => {
+                    $('submit-order-btn').textContent = $('btn-labels').dataset[selectedPayment()];
+                });
+            });
+
             $('checkout-form').addEventListener('submit', submitOrder);
             loadCheckoutData();
         });
+
+        function selectedPayment() {
+            return document.querySelector('input[name="payment"]:checked')?.value === 'online' ? 'online' : 'entrega';
+        }
 
         function backToShop(message, type = 'warning', delay = 3000) {
             showAlert(type, message);
@@ -244,13 +270,13 @@ renderTopbar('../');
                 const response = await fetch('../api/orders.php', {
                     method: 'POST',
                     headers: { 'Content-Type': 'application/json' },
-                    body: JSON.stringify({ customer: formData, cart, accept_terms: $('accept_terms').checked })
+                    body: JSON.stringify({ customer: formData, cart, accept_terms: $('accept_terms').checked, payment: selectedPayment() })
                 });
                 const result = await response.json();
 
                 if (result.success) {
                     localStorage.removeItem(CART_KEY);
-                    window.location.href = `success.php?order_id=${encodeURIComponent(result.order_id)}`;
+                    window.location.href = result.redirect || `success.php?order_id=${encodeURIComponent(result.order_id)}`;
                 } else {
                     showAlert('error', result.message || t('co_error'));
                     reset();

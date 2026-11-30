@@ -8,6 +8,7 @@
 // =========================================================
 
 require_once __DIR__ . '/mailer.php';
+require_once __DIR__ . '/payments.php';
 
 
 // Nova encomenda: confirmação ao cliente + aviso à loja
@@ -55,6 +56,7 @@ function notifyStatusChange(int $orderId): void {
 
     withLang($order['lang'] ?? DEFAULT_LANG, function () use ($order) {
         $key = 'mail.' . $order['status'];
+        $paid = ($order['payment_status'] ?? '') === 'pago';
         $params = [
             'id'       => $order['id'],
             'name'     => firstName($order['customer_name']),
@@ -68,7 +70,10 @@ function notifyStatusChange(int $orderId): void {
             $order['customer_name'],
             t("$key.subject", $params),
             // O resumo dos produtos só faz sentido enquanto a encomenda não foi entregue
-            ...renderOrderEmail($order, t("$key.title", $params), t("$key.text", $params), $order['status'] !== 'entregue')
+            // "Em entrega": quem já pagou online não tem de ter o dinheiro à mão
+            ...renderOrderEmail($order, t("$key.title", $params),
+                t($paid && $order['status'] === 'enviada' ? "$key.text_paid" : "$key.text", $params),
+                $order['status'] !== 'entregue')
         );
     });
 }
@@ -100,7 +105,13 @@ function renderOrderEmail(array $order, string $title, string $intro, bool $with
 
     // O email da loja fala com a loja, não com o cliente
     $summaryTitle = $forStore ? 'Produtos' : t('mail.summary');
-    $paymentLine  = $forStore ? 'O cliente paga na entrega (dinheiro ou MB WAY).' : t('mail.payment');
+    $paidWith     = paymentMethodName($order['payment_method'] ?? null);
+    $isPaid       = ($order['payment_status'] ?? '') === 'pago';
+    if ($forStore) {
+        $paymentLine = $isPaid ? "Pago online com $paidWith (modo de demonstração)." : 'O cliente paga na entrega (dinheiro ou MB WAY).';
+    } else {
+        $paymentLine = $isPaid ? t('mail.payment_paid', ['method' => $paidWith]) : t('mail.payment');
+    }
     $helpLine     = $forStore ? 'Responder a este email escreve diretamente ao cliente.' : t('mail.help', ['phone' => STORE_PHONE]);
 
     $summaryHtml = '';
@@ -159,4 +170,22 @@ function renderOrderEmail(array $order, string $title, string $intro, bool $with
     $text = "$title\n\n$intro\n$summaryText\n--\n$helpLine\n$footer\n";
 
     return [$html, $text];
+}
+
+
+// Enviar os emails depois de responder ao browser: o cliente não fica à espera
+// do servidor de email (com PHP-FPM a resposta sai logo; com o "php -S" sai no fim).
+// Um erro no envio nunca afeta a encomenda, que já está gravada.
+function sendAfterResponse(callable $send): void {
+    register_shutdown_function(function () use ($send) {
+        if (function_exists('fastcgi_finish_request')) {
+            session_write_close();
+            fastcgi_finish_request();
+        }
+        try {
+            $send();
+        } catch (Throwable $e) {
+            error_log('Erro nos emails da encomenda: ' . $e->getMessage());
+        }
+    });
 }

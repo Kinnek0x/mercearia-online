@@ -25,4 +25,8 @@ return [
     'smtp_secure' => 'tls',        // 'tls' (porta 587), 'ssl' (porta 465) ou '' (sem encriptação)
     'smtp_user'   => 'utilizador',
     'smtp_pass'   => 'password-ou-chave-de-app',
+
+    // ---- Pagamento online ----
+    // 'simulado' -> ecrã de pagamento de demonstração (MB WAY, Multibanco, cartão); nada é cobrado
+    'payment_driver' => 'simulado',
 ];

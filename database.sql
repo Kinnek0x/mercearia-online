@@ -46,6 +46,10 @@ CREATE TABLE orders (
     subtotal DECIMAL(10,2) NOT NULL DEFAULT 0,
     delivery_fee DECIMAL(10,2) NOT NULL DEFAULT 0,
     total DECIMAL(10,2) NOT NULL,
+    payment_method ENUM('entrega','mbway','multibanco','cartao') NULL DEFAULT 'entrega',  -- NULL: online, ainda por escolher
+    payment_status ENUM('na_entrega','pendente','pago','falhado') NOT NULL DEFAULT 'na_entrega',
+    payment_ref VARCHAR(40) NULL,          -- referência Multibanco ou fim do telemóvel MB WAY (simulados)
+    paid_at DATETIME NULL,
     status ENUM('pendente','confirmada','enviada','entregue','cancelada') NOT NULL DEFAULT 'pendente',
     ip_hash CHAR(64) NULL,                 -- hash do IP (limite de encomendas por hora)
     order_date TIMESTAMP DEFAULT CURRENT_TIMESTAMP,
